@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Numerical Methods Calculator</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;600;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg:        #080b14;
+    --surface:   #0e1220;
+    --card:      #131826;
+    --border:    #1e2640;
+    --border2:   #2a3560;
+    --cyan:      #00e5cc;
+    --blue:      #4f8eff;
+    --purple:    #a855f7;
+    --amber:     #f59e0b;
+    --red:       #f43f5e;
+    --green:     #22d3a4;
+    --text:      #dde4ff;
+    --muted:     #6b7aaa;
+    --font-ui:   'Syne', sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-ui);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── GRID BG ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0; z-index: 0;
+    background-image:
+      linear-gradient(var(--border) 1px, transparent 1px),
+      linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 40px 40px;
+    opacity: .35;
+    pointer-events: none;
+  }
+
+  /* ── GLOW ORBS ── */
+  .orb {
+    position: fixed; border-radius: 50%;
+    filter: blur(100px); opacity: .12; pointer-events: none; z-index: 0;
+  }
+  .orb1 { width:500px;height:500px;background:var(--cyan);  top:-150px;left:-150px; }
+  .orb2 { width:400px;height:400px;background:var(--purple);bottom:-100px;right:-100px; }
+  .orb3 { width:300px;height:300px;background:var(--blue);  top:50%;left:50%;transform:translate(-50%,-50%); }
+
+  /* ── WRAPPER ── */
+  .app {
+    position: relative; z-index: 1;
+    max-width: 920px; margin: 0 auto;
+    padding: 24px 20px 60px;
+  }
+
+  /* ── HEADER ── */
+  header {
+    display: flex; align-items: center; gap: 18px;
+    padding: 28px 32px;
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 16px;
+    margin-bottom: 24px;
+    position: relative; overflow: hidden;
+  }
+  header::after {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, var(--cyan), var(--blue), var(--purple));
+  }
+  .logo {
+    width: 52px; height: 52px; flex-shrink: 0;
+    background: linear-gradient(135deg, var(--cyan), var(--blue));
+    border-radius: 12px;
+    display: grid; place-items: center;
+    font-size: 22px; font-weight: 800; color: #000;
+    font-family: var(--font-mono);
+  }
+  header h1 {
+    font-size: 22px; font-weight: 800;
+    letter-spacing: .04em; color: var(--text);
+  }
+  header p {
+    font-size: 12px; color: var(--muted);
+    font-family: var(--font-mono); margin-top: 4px;
+  }
+  .pill {
+    margin-left: auto;
+    background: color-mix(in srgb, var(--cyan) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--cyan) 40%, transparent);
+    color: var(--cyan);
+    font-size: 11px; font-weight: 700;
+    padding: 4px 12px; border-radius: 999px;
+    letter-spacing: .06em; font-family: var(--font-mono);
+  }
+
+  /* ── TABS ── */
+  .tabs {
+    display: flex; gap: 6px; margin-bottom: 20px;
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 12px; padding: 6px;
+  }
+  .tab-btn {
+    flex: 1; padding: 10px 8px;
+    background: transparent; border: none;
+    color: var(--muted); cursor: pointer;
+    font-family: var(--font-ui); font-size: 13px; font-weight: 700;
+    border-radius: 8px; letter-spacing: .02em;
+    transition: all .2s;
+  }
+  .tab-btn:hover { color: var(--text); background: var(--card); }
+  .tab-btn.active {
+    background: var(--card);
+    color: var(--cyan);
+    border: 1px solid color-mix(in srgb, var(--cyan) 30%, transparent);
+    box-shadow: 0 0 14px color-mix(in srgb, var(--cyan) 15%, transparent);
+  }
+
+  /* ── PANELS ── */
+  .panel { display: none; animation: fadeIn .25s ease; }
+  .panel.active { display: block; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:none} }
+
+  /* ── CARD ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 14px; padding: 24px;
+    margin-bottom: 16px;
+  }
+  .card-title {
+    font-size: 13px; font-weight: 700;
+    color: var(--muted); letter-spacing: .1em;
+    text-transform: uppercase; margin-bottom: 16px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .card-title span { color: var(--cyan); font-size: 16px; }
+
+  /* ── FORMULA BOX ── */
+  .formula-box {
+    background: var(--card);
+    border: 1px solid var(--border2);
+    border-left: 3px solid var(--cyan);
+    border-radius: 8px; padding: 12px 16px;
+    font-family: var(--font-mono); font-size: 13px;
+    color: var(--text); margin-bottom: 20px;
+    line-height: 1.7;
+  }
+  .formula-box .hl { color: var(--cyan); font-weight: 700; }
+  .formula-box .hl2 { color: var(--amber); }
+
+  /* ── CALCULATOR DISPLAY ── */
+  .calc-display {
+    background: var(--card);
+    border: 1px solid var(--border2);
+    border-radius: 12px;
+    padding: 20px 24px 14px;
+    text-align: right; margin-bottom: 14px;
+    position: relative;
+  }
+  .calc-expr {
+    font-family: var(--font-mono); font-size: 12px;
+    color: var(--muted); min-height: 18px;
+    margin-bottom: 6px; letter-spacing: .02em;
+  }
+  .calc-value {
+    font-family: var(--font-mono); font-size: 38px;
+    font-weight: 600; color: var(--text);
+    word-break: break-all; letter-spacing: -.02em;
+  }
+
+  /* ── BUTTON GRID ── */
+  .btn-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+  .btn-grid button {
+    padding: 18px 10px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-family: var(--font-mono); font-size: 17px;
+    font-weight: 600; cursor: pointer;
+    transition: all .15s; user-select: none;
+    position: relative; overflow: hidden;
+  }
+  .btn-grid button::after {
+    content: '';
+    position: absolute; inset: 0;
+    background: white; opacity: 0;
+    transition: opacity .1s;
+  }
+  .btn-grid button:active::after { opacity: .06; }
+  .btn-grid button:hover { transform: translateY(-1px); }
+
+  .btn-num  { background: var(--card); color: var(--text); }
+  .btn-num:hover { border-color: var(--border2); }
+  .btn-op   { background: #151d38; color: var(--blue); border-color: #1e2a4a; }
+  .btn-op:hover { background: #1a2340; }
+  .btn-fn   { background: #120e1e; color: var(--purple); border-color: #1e1530; }
+  .btn-fn:hover { background: #170f25; }
+  .btn-clr  { background: #1e0c10; color: var(--red); border-color: #2a1218; }
+  .btn-clr:hover { background: #240e13; }
+  .btn-eq   {
+    background: linear-gradient(135deg, var(--cyan), var(--blue));
+    color: #000; border-color: transparent; font-weight: 800;
+    box-shadow: 0 4px 20px color-mix(in srgb, var(--cyan) 25%, transparent);
+  }
+  .btn-eq:hover { box-shadow: 0 6px 28px color-mix(in srgb, var(--cyan) 40%, transparent); }
+
+  /* ── INPUT ROWS ── */
+  .input-row {
+    display: grid; grid-template-columns: 130px 1fr;
+    align-items: center; gap: 10px; margin-bottom: 12px;
+  }
+  .input-label {
+    font-family: var(--font-mono); font-size: 13px;
+    color: var(--muted); text-align: right;
+    font-weight: 600;
+  }
+  .input-field {
+    background: var(--card);
+    border: 1px solid var(--border2);
+    border-radius: 8px; padding: 10px 14px;
+    font-family: var(--font-mono); font-size: 14px;
+    color: var(--text); outline: none;
+    transition: border-color .2s, box-shadow .2s;
+    width: 100%;
+  }
+  .input-field:focus {
+    border-color: var(--cyan);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--cyan) 12%, transparent);
+  }
+  .input-field::placeholder { color: var(--muted); font-size: 12px; }
+
+  /* ── ACTION BUTTON ── */
+  .action-btn {
+    width: 100%; padding: 14px;
+    background: linear-gradient(135deg, var(--blue), var(--cyan));
+    border: none; border-radius: 10px;
+    color: #000; font-family: var(--font-ui);
+    font-size: 14px; font-weight: 800;
+    letter-spacing: .04em; cursor: pointer;
+    margin-top: 6px; margin-bottom: 16px;
+    transition: all .2s;
+    box-shadow: 0 4px 20px color-mix(in srgb, var(--blue) 25%, transparent);
+  }
+  .action-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 32px color-mix(in srgb, var(--blue) 40%, transparent);
+  }
+  .action-btn.purple {
+    background: linear-gradient(135deg, var(--purple), var(--blue));
+    box-shadow: 0 4px 20px color-mix(in srgb, var(--purple) 25%, transparent);
+  }
+  .action-btn.purple:hover {
+    box-shadow: 0 8px 32px color-mix(in srgb, var(--purple) 40%, transparent);
+  }
+  .action-btn.amber {
+    background: linear-gradient(135deg, var(--amber), #f97316);
+    box-shadow: 0 4px 20px color-mix(in srgb, var(--amber) 25%, transparent);
+  }
+
+  /* ── OUTPUT TABLE ── */
+  .output-box {
+    background: var(--card);
+    border: 1px solid var(--border2);
+    border-radius: 10px; padding: 0;
+    overflow: hidden;
+  }
+  .output-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+  }
+  .output-header span {
+    font-family: var(--font-mono); font-size: 11px;
+    color: var(--muted); letter-spacing: .08em;
+  }
+  .output-dot { width: 8px; height: 8px; border-radius: 50%; }
+  .output-dots { display: flex; gap: 5px; }
+  .output-scroll {
+    overflow-x: auto; overflow-y: auto;
+    max-height: 280px; padding: 14px 16px;
+  }
+  .output-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
+  .output-scroll::-webkit-scrollbar-track { background: transparent; }
+  .output-scroll::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 10px; }
+
+  table {
+    width: 100%; border-collapse: collapse;
+    font-family: var(--font-mono); font-size: 12px;
+  }
+  thead th {
+    padding: 7px 12px; text-align: left;
+    color: var(--muted); font-weight: 700;
+    letter-spacing: .06em; font-size: 11px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  tbody tr { transition: background .1s; }
+  tbody tr:hover { background: color-mix(in srgb, var(--cyan) 4%, transparent); }
+  tbody td {
+    padding: 7px 12px; color: var(--text);
+    border-bottom: 1px solid var(--border); white-space: nowrap;
+  }
+  tbody tr:last-child td { border-bottom: none; }
+  td.mono { font-family: var(--font-mono); color: var(--green); }
+  td.err  { color: var(--amber); }
+  td.iter { color: var(--muted); }
+
+  .result-summary {
+    margin-top: 14px;
+    background: var(--bg);
+    border: 1px solid color-mix(in srgb, var(--cyan) 25%, transparent);
+    border-radius: 8px; padding: 14px 18px;
+    font-family: var(--font-mono); font-size: 13px;
+    line-height: 1.9;
+  }
+  .result-summary .key { color: var(--muted); }
+  .result-summary .val { color: var(--cyan); font-weight: 700; }
+  .result-summary .err-val { color: var(--amber); }
+
+  .alert {
+    background: color-mix(in srgb, var(--red) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--red) 30%, transparent);
+    color: var(--red); border-radius: 8px;
+    padding: 12px 16px; font-family: var(--font-mono);
+    font-size: 13px; margin-top: 12px; line-height: 1.6;
+  }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 600px) {
+    .input-row { grid-template-columns: 1fr; }
+    .input-label { text-align: left; }
+    header { flex-wrap: wrap; }
+    .pill { margin-left: 0; }
+  }
+</style>
+</head>
+<body>
+
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+<div class="orb orb3"></div>
+
+<div class="app">
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo">Nx</div>
+    <div>
+      <h1>NUMERICAL METHODS CALCULATOR</h1>
+      <p>Basic Arithmetic &nbsp;·&nbsp; Taylor Series &nbsp;·&nbsp; Bisection &nbsp;·&nbsp; Newton-Raphson</p>
+    </div>
+    <div class="pill">v1.0</div>
+  </header>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('basic',this)">⊞ Basic</button>
+    <button class="tab-btn" onclick="switchTab('approx',this)">≈ Approx / Error</button>
+    <button class="tab-btn" onclick="switchTab('bisection',this)">⊘ Bisection</button>
+    <button class="tab-btn" onclick="switchTab('newton',this)">∂ Newton-Raphson</button>
+  </div>
+
+  <!-- ════════════════════════════════════════
+       TAB 1 · BASIC CALCULATOR
+  ════════════════════════════════════════ -->
+  <div id="tab-basic" class="panel active">
+    <div class="card">
+      <div class="calc-display">
+        <div class="calc-expr" id="basic-expr">&nbsp;</div>
+        <div class="calc-value" id="basic-display">0</div>
+      </div>
+      <div class="btn-grid">
+        <!-- Row 1 -->
+        <button class="btn-clr" onclick="bc('AC')">AC</button>
+        <button class="btn-fn"  onclick="bc('±')">±</button>
+        <button class="btn-fn"  onclick="bc('%')">%</button>
+        <button class="btn-op"  onclick="bc('÷')">÷</button>
+        <!-- Row 2 -->
+        <button class="btn-num" onclick="bc('7')">7</button>
+        <button class="btn-num" onclick="bc('8')">8</button>
+        <button class="btn-num" onclick="bc('9')">9</button>
+        <button class="btn-op"  onclick="bc('×')">×</button>
+        <!-- Row 3 -->
+        <button class="btn-num" onclick="bc('4')">4</button>
+        <button class="btn-num" onclick="bc('5')">5</button>
+        <button class="btn-num" onclick="bc('6')">6</button>
+        <button class="btn-op"  onclick="bc('−')">−</button>
+        <!-- Row 4 -->
+        <button class="btn-num" onclick="bc('1')">1</button>
+        <button class="btn-num" onclick="bc('2')">2</button>
+        <button class="btn-num" onclick="bc('3')">3</button>
+        <button class="btn-op"  onclick="bc('+')">+</button>
+        <!-- Row 5 -->
+        <button class="btn-num" style="grid-column:span 2" onclick="bc('0')">0</button>
+        <button class="btn-num" onclick="bc('.')">.</button>
+        <button class="btn-eq"  onclick="bc('=')">＝</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════
+       TAB 2 · APPROX / TRUNCATION ERROR
+  ════════════════════════════════════════ -->
+  <div id="tab-approx" class="panel">
+    <div class="card">
+      <div class="card-title"><span>≈</span> Taylor Series — Approximate Value & Truncation Error</div>
+      <div class="formula-box">
+        <span class="hl">e<sup>x</sup></span> = 1 + x + x²/2! + x³/3! + x⁴/4! + &hellip;<br>
+        <span class="hl2">Truncation Error</span> = |True Value − Approximation|
+      </div>
+      <div class="input-row">
+        <label class="input-label">x =</label>
+        <input class="input-field" id="ax" placeholder="e.g.  1.5" type="number" step="any"/>
+      </div>
+      <div class="input-row">
+        <label class="input-label">Terms (n) =</label>
+        <input class="input-field" id="an" placeholder="e.g.  6" type="number" min="1" step="1"/>
+      </div>
+      <button class="action-btn amber" onclick="calcApprox()">▶ CALCULATE APPROXIMATION</button>
+      <div id="approx-out"></div>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════
+       TAB 3 · BISECTION METHOD
+  ════════════════════════════════════════ -->
+  <div id="tab-bisection" class="panel">
+    <div class="card">
+      <div class="card-title"><span>⊘</span> Bisection Method — Root Finding</div>
+      <div class="formula-box" style="border-left-color:var(--purple)">
+        <span class="hl" style="color:var(--purple)">Condition:</span> f(a) · f(b) &lt; 0<br>
+        <span class="hl" style="color:var(--purple)">Iterations:</span> (b − a) / 2ⁿ &lt; δ<br>
+        <span class="hl2">Supported:</span> x^n, sin(x), cos(x), tan(x), exp(x), log(x), sqrt(x)
+      </div>
+      <div class="input-row">
+        <label class="input-label">f(x) =</label>
+        <input class="input-field" id="bfx" placeholder="e.g.  x^3 - x - 2  or  x^2 - 4"/>
+      </div>
+      <div class="input-row">
+        <label class="input-label">a =</label>
+        <input class="input-field" id="ba" placeholder="lower bound e.g.  1" type="number" step="any"/>
+      </div>
+      <div class="input-row">
+        <label class="input-label">b =</label>
+        <input class="input-field" id="bb" placeholder="upper bound e.g.  2" type="number" step="any"/>
+      </div>
+      <div class="input-row">
+        <label class="input-label">Iterations =</label>
+        <input class="input-field" id="biter" placeholder="number of iterations e.g.  10" type="number" min="1" step="1"/>
+      </div>
+      <button class="action-btn purple" onclick="calcBisection()">▶ FIND ROOT (BISECTION)</button>
+      <div id="bisection-out"></div>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════
+       TAB 4 · NEWTON-RAPHSON
+  ════════════════════════════════════════ -->
+  <div id="tab-newton" class="panel">
+    <div class="card">
+      <div class="card-title"><span>∂</span> Newton-Raphson Method — Root Finding</div>
+      <div class="formula-box">
+        <span class="hl">x<sub>n+1</sub></span> = x<sub>n</sub> − f(x<sub>n</sub>) / f '(x<sub>n</sub>)<br>
+        <span class="hl2">Supported:</span> x^n, sin(x), cos(x), tan(x), exp(x), log(x), sqrt(x)
+      </div>
+      <div class="input-row">
+        <label class="input-label">f(x) =</label>
+        <input class="input-field" id="nfx" placeholder="e.g.  x^3 - x - 2"/>
+      </div>
+      <div class="input-row">
+        <label class="input-label">f'(x) =</label>
+        <input class="input-field" id="ndf" placeholder="e.g.  3*x^2 - 1"/>
+      </div>
+      <div class="input-row">
+        <label class="input-label">x₀ =</label>
+        <input class="input-field" id="nx0" placeholder="initial guess e.g.  1.5" type="number" step="any"/>
+      </div>
+      <div class="input-row">
+        <label class="input-label">Iterations =</label>
+        <input class="input-field" id="niter" placeholder="number of iterations e.g.  5" type="number" min="1" step="1"/>
+      </div>
+      <button class="action-btn" onclick="calcNewton()">▶ FIND ROOT (NEWTON-RAPHSON)</button>
+      <div id="newton-out"></div>
+    </div>
+  </div>
+
+</div><!-- /app -->
+
+<script>
+// ═══════════════════════════════════════════════
+//  TAB SWITCHING
+// ═══════════════════════════════════════════════
+function switchTab(id, btn) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  btn.classList.add('active');
+}
+
+// ═══════════════════════════════════════════════
+//  BASIC CALCULATOR
+// ═══════════════════════════════════════════════
+let bState = { cur: '0', stored: 0, op: '', fresh: true, expr: '' };
+
+function bc(key) {
+  const s = bState;
+  const disp  = document.getElementById('basic-display');
+  const eDisp = document.getElementById('basic-expr');
+
+  if (key === 'AC') {
+    s.cur = '0'; s.stored = 0; s.op = ''; s.fresh = true; s.expr = '';
+  } else if (key === '±') {
+    s.cur = s.cur.startsWith('-') ? s.cur.slice(1) : (s.cur === '0' ? '0' : '-' + s.cur);
+  } else if (key === '%') {
+    s.cur = String(parseFloat(s.cur) / 100);
+  } else if (key === '.') {
+    if (!s.cur.includes('.')) { s.cur += '.'; s.fresh = false; }
+  } else if (['+','−','×','÷'].includes(key)) {
+    if (s.op && !s.fresh) applyBasic();
+    s.stored = parseFloat(s.cur); s.op = key; s.fresh = true;
+    s.expr = fmt(s.stored) + ' ' + key;
+  } else if (key === '=') {
+    if (s.op) {
+      s.expr = s.expr + ' ' + s.cur + ' =';
+      applyBasic(); s.op = ''; s.expr = s.cur + ' ← result';
+    }
+  } else {
+    s.cur = s.fresh ? key : (s.cur === '0' ? key : s.cur + key);
+    s.fresh = false;
+  }
+  disp.textContent  = s.cur;
+  eDisp.textContent = s.expr || '\u00a0';
+}
+
+function applyBasic() {
+  const s = bState;
+  const b = parseFloat(s.cur);
+  let r;
+  if      (s.op === '+') r = s.stored + b;
+  else if (s.op === '−') r = s.stored - b;
+  else if (s.op === '×') r = s.stored * b;
+  else if (s.op === '÷') r = b === 0 ? NaN : s.stored / b;
+  else r = b;
+  s.cur = isNaN(r) ? 'Error' : fmt(r);
+  s.fresh = true;
+}
+
+function fmt(n) {
+  if (!isFinite(n)) return isNaN(n) ? 'Error' : (n > 0 ? '∞' : '-∞');
+  return Number.isInteger(n) ? String(n) : parseFloat(n.toPrecision(12)).toString();
+}
+
+// ═══════════════════════════════════════════════
+//  EXPRESSION EVALUATOR  (robust)
+// ═══════════════════════════════════════════════
+function evalExpr(raw, x) {
+  // Normalize input
+  let e = raw.toString().trim()
+    .replace(/\s+/g, '')
+    .replace(/[−–]/g, '-')
+    .replace(/[×·]/g, '*')
+    .replace(/÷/g, '/')
+    .toLowerCase();
+
+  // Named constants
+  e = e.replace(/\bpi\b/g, '(' + Math.PI + ')');
+
+  // Protect math function names before replacing 'e'
+  // Replace standalone euler's e (not part of exp/e^)
+  e = e.replace(/\be\b(?!\s*\()/g, '(' + Math.E + ')');
+
+  // Convert math functions to JS Math.*
+  const fns = ['sinh','cosh','tanh','asin','acos','atan','sin','cos','tan','exp','log','sqrt','abs','ceil','floor','round'];
+  fns.forEach(fn => {
+    e = e.replace(new RegExp('\\b' + fn + '\\b', 'g'), 'Math.' + fn);
+  });
+
+  // Replace ^ with **
+  e = e.replace(/\^/g, '**');
+
+  // Implicit multiplication cases:
+  // 2x  →  2*x,   2(  →  2*(,   )(  →  )*(,   x(  →  x*(
+  e = e.replace(/(\d)(x)/g, '$1*$2');
+  e = e.replace(/(\d)\(/g, '$1*(');
+  e = e.replace(/\)\(/g, ')*(');
+  e = e.replace(/\)(x)/g, ')*$1');
+  e = e.replace(/(x)(\d)/g, '$1*$2');
+
+  // Replace x with value (wrap in parens to handle negatives)
+  const xStr = '(' + x + ')';
+  e = e.replace(/x/g, xStr);
+
+  try {
+    const result = Function('"use strict"; return (' + e + ')')();
+    if (typeof result !== 'number' || isNaN(result)) throw new Error('Result is not a number');
+    return result;
+  } catch(err) {
+    throw new Error('Cannot evaluate: "' + raw + '". Check syntax. Tip: use * for multiply (e.g. 3*x^2), ^ for power.');
+  }
+}
+
+// ═══════════════════════════════════════════════
+//  HELPERS
+// ═══════════════════════════════════════════════
+function makeTable(headers, rows, colorCol) {
+  const ths = headers.map(h => `<th>${h}</th>`).join('');
+  const trs = rows.map(r =>
+    '<tr>' + r.map((c, i) => {
+      let cls = '';
+      if (i === colorCol) cls = 'class="mono"';
+      else if (typeof c === 'number' && headers[i].toLowerCase().includes('error')) cls = 'class="err"';
+      else if (i === 0) cls = 'class="iter"';
+      return `<td ${cls}>${typeof c === 'number' ? c.toExponential !== undefined && Math.abs(c) < 1e-4 && c !== 0 ? c.toExponential(6) : parseFloat(c.toPrecision(10)) : c}</td>`;
+    }).join('') + '</tr>'
+  ).join('');
+  return `
+    <div class="output-box">
+      <div class="output-header">
+        <div class="output-dots">
+          <div class="output-dot" style="background:#f43f5e"></div>
+          <div class="output-dot" style="background:#f59e0b"></div>
+          <div class="output-dot" style="background:#22d3a4"></div>
+        </div>
+        <span>OUTPUT TABLE</span>
+        <span>${rows.length} rows</span>
+      </div>
+      <div class="output-scroll">
+        <table><thead><tr>${ths}</tr></thead><tbody>${trs}</tbody></table>
+      </div>
+    </div>`;
+}
+
+function summaryBox(lines) {
+  const inner = lines.map(([k,v,isErr]) =>
+    `<div><span class="key">${k}</span> <span class="${isErr?'err-val':'val'}">${v}</span></div>`
+  ).join('');
+  return `<div class="result-summary">${inner}</div>`;
+}
+
+function errBox(msg) {
+  return `<div class="alert">⚠ ${msg}</div>`;
+}
+
+// ═══════════════════════════════════════════════
+//  TAB 2 · APPROX / ERROR
+// ═══════════════════════════════════════════════
+function calcApprox() {
+  const out = document.getElementById('approx-out');
+  try {
+    const x = parseFloat(document.getElementById('ax').value);
+    const n = parseInt(document.getElementById('an').value);
+    if (isNaN(x) || isNaN(n) || n < 1) throw new Error('Enter a valid x and a positive integer n.');
+
+    const trueVal = Math.exp(x);
+    let approx = 0, fact = 1;
+    const rows = [];
+
+    for (let i = 0; i < n; i++) {
+      if (i > 0) fact *= i;
+      approx += Math.pow(x, i) / fact;
+      const err = Math.abs(trueVal - approx);
+      rows.push([i + 1, approx, trueVal, err]);
+    }
+
+    out.innerHTML = makeTable(
+      ['Term','Approximation','True Value (eˣ)','Truncation Error'],
+      rows, 1
+    ) + summaryBox([
+      ['True value e^' + x + '  =', trueVal.toPrecision(12)],
+      ['Final approximation  =',  approx.toPrecision(12)],
+      ['Truncation error     =',  Math.abs(trueVal - approx).toExponential(6), true],
+    ]);
+  } catch(e) { out.innerHTML = errBox(e.message); }
+}
+
+// ═══════════════════════════════════════════════
+//  TAB 3 · BISECTION
+// ═══════════════════════════════════════════════
+function calcBisection() {
+  const out = document.getElementById('bisection-out');
+  try {
+    const expr  = document.getElementById('bfx').value.trim();
+    let a       = parseFloat(document.getElementById('ba').value);
+    let b       = parseFloat(document.getElementById('bb').value);
+    const iters = parseInt(document.getElementById('biter').value);
+
+    if (!expr) throw new Error('Enter f(x).');
+    if (isNaN(a) || isNaN(b)) throw new Error('Enter valid numbers for a and b.');
+    if (isNaN(iters) || iters < 1) throw new Error('Enter a positive integer for iterations.');
+    if (a >= b) throw new Error('a must be less than b.');
+
+    let fa = evalExpr(expr, a);
+    let fb = evalExpr(expr, b);
+    let warning = "";
+
+   if (fa * fb > 0) {
+   }
+    const rows = [];
+    let c = a;
+    const midpoints = [];
+    for (let i = 1; i <= iters; i++) {
+      c = (a + b) / 2.0;
+      const fc  = evalExpr(expr, c);
+      const err = Math.abs(b - a) / 2;
+      rows.push([
+        i,
+        parseFloat(a.toPrecision(9)),
+        parseFloat(b.toPrecision(9)),
+        parseFloat(c.toPrecision(9)),
+        parseFloat(fa.toPrecision(7)),
+        parseFloat(fc.toPrecision(7)),
+        parseFloat(err.toPrecision(6))
+      ]);
+      midpoints.push(c);
+      if (Math.abs(fc) < 1e-14) break;
+      if (fa * fc < 0) { b = c; fb = fc; }
+      else             { a = c; fa = fc; }
+    }
+
+    // Find first midpoint where it stays consistent to 3 decimal places for 3 consecutive iterations
+    let consistentRoot = c;
+    const round3 = v => Math.round(v * 1000) / 1000;
+    for (let i = 2; i < midpoints.length; i++) {
+      if (round3(midpoints[i]) === round3(midpoints[i-1]) &&
+          round3(midpoints[i-1]) === round3(midpoints[i-2])) {
+        consistentRoot = midpoints[i];
+        break;
+      }
+    }
+
+    out.innerHTML = makeTable(
+      ['Iter', 'a', 'b', 'c (midpoint)', 'f(a)', 'f(c)', '|b−a|/2'], rows, 3
+    ) + summaryBox([
+      ['Approximate root   ≈', parseFloat(consistentRoot.toPrecision(12))],
+      ['f(root)            ≈', parseFloat(evalExpr(expr, consistentRoot).toPrecision(8)), true],
+      ['Iterations done     =', rows.length],
+    ]);
+  } catch(e) { out.innerHTML = errBox(e.message); }
+}
+
+// ═══════════════════════════════════════════════
+//  TAB 4 · NEWTON-RAPHSON
+// ═══════════════════════════════════════════════
+function calcNewton() {
+  const out = document.getElementById('newton-out');
+  try {
+    const f     = document.getElementById('nfx').value.trim();
+    const df    = document.getElementById('ndf').value.trim();
+    let x       = parseFloat(document.getElementById('nx0').value);
+    const iters = parseInt(document.getElementById('niter').value);
+
+    if (!f || !df) throw new Error('Enter both f(x) and f\'(x).');
+    if (isNaN(x)) throw new Error('Enter a valid initial guess x₀.');
+    if (isNaN(iters) || iters < 1) throw new Error('Enter a positive integer for iterations.');
+
+    const rows = [];
+    let lastXNew = x;
+    for (let i = 1; i <= iters; i++) {
+      const fx  = evalExpr(f, x);
+      const dfx = evalExpr(df, x);
+      if (Math.abs(dfx) < 1e-14)
+        throw new Error("f'(x) ≈ 0 at x = " + x.toPrecision(8) + " — cannot divide by zero.");
+      const xNew = x - fx / dfx;
+      const err  = Math.abs(xNew - x);
+      rows.push([
+        i,
+        parseFloat(x.toPrecision(10)),
+        parseFloat(fx.toPrecision(8)),
+        parseFloat(dfx.toPrecision(8)),
+        parseFloat(xNew.toPrecision(10)),
+        parseFloat(err.toPrecision(6))
+      ]);
+      lastXNew = xNew;
+      x = xNew;
+    }
+
+    // The approximate root is the xn+1 of the last iteration (last row's xn+1 column)
+    const approxRoot = lastXNew;
+
+    out.innerHTML = makeTable(
+      ['Iter', 'xₙ', 'f(xₙ)', "f'(xₙ)", 'xₙ₊₁', '|xₙ₊₁ − xₙ|'], rows, 4
+    ) + summaryBox([
+      ['Approximate root   ≈', parseFloat(approxRoot.toPrecision(12))],
+      ['f(root)            ≈', parseFloat(approxRoot.toPrecision(8)), true],
+      ['Iterations done     =', rows.length],
+    ]);
+  } catch(e) { out.innerHTML = errBox(e.message); }
+}
+</script>
+</body>
+</html>
